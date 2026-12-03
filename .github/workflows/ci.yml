@@ -22,11 +22,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
       - run: cd frontend && npm install
       - run: cd frontend && npm run build
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://ydszgttjmldfsmeheepg.supabase.co
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: \${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_v47zl-NAJxmuWLn51DvLcQ_0XEpJ_kE
           NEXT_PUBLIC_API_URL: http://localhost:8000
