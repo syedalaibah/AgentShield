@@ -1,10 +1,36 @@
+# Node / Next.js
 node_modules/
 .next/
 out/
 dist/
+.vercel/
+
+# Python
 .venv/
+venv/
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Secrets and local configuration
 .env
-.env.local
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local databases, dumps and logs
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.sql.gz
+*.log
+
+# OS / editor
 .DS_Store
+Thumbs.db
+.vscode/
+.idea/
