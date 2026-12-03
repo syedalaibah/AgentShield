@@ -41,7 +41,7 @@ The service-role/secret key is **backend-only**. Never prefix it with `NEXT_PUBL
 |---|---|
 | `NEXT_PUBLIC_API_URL` | The deployed backend API URL from step 1 |
 | `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Your Supabase publishable key |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Your Supabase publishable key |
 
 The publishable key is intended for browser use and must be protected by the database's RLS policies. The service-role/secret key is not safe for browser use. See [Supabase's data security guidance](https://supabase.com/docs/guides/database/secure-data).
 
