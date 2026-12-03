@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 os.environ.setdefault("SUPABASE_URL", "https://example.supabase.co")
-os.environ.setdefault("SUPABASE_SERVICE_ROLE_KEY", "test-only-placeholder")
+os.environ.setdefault("SUPABASE_SECRET_KEY", "test-only-placeholder")
 
 from app.main import ApiKeyCreate, EventIn
 from pydantic import ValidationError
