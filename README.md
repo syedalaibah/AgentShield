@@ -28,7 +28,7 @@ This repository contains two independently deployable applications. Create **two
 | `ALLOWED_HOSTS` | Backend Vercel hostname, plus `*.vercel.app` if Preview deployments are used |
 | `APP_ENV` | `production` |
 
-The secret key is **backend-only**. Never prefix it with `NEXT_PUBLIC_`, put it in frontend settings, or commit it to Git.
+Use the current `sb_secret_...` key format for `SUPABASE_SECRET_KEY`; Supabase is transitioning away from the legacy `service_role` key. The secret key is **backend-only**. Never prefix it with `NEXT_PUBLIC_`, put it in frontend settings, or commit it to Git.
 
 ### 2. Frontend project
 
