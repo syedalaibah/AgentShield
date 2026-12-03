@@ -11,7 +11,7 @@ AI Agent Security & Governance Platform. AgentShield provides authenticated agen
 
 ## Deploy to Vercel
 
-This repository contains two independently deployable applications. Create **two Vercel projects** from the same GitHub repository, as described in the [Vercel monorepo guide](https://vercel.com/docs/monorepos).
+This repository contains two independently deployable applications. **At Vercel's import screen, do not choose “Import multi-service project.”** Instead, click **Import single project** on the `backend` row to create the backend project, then repeat the import from the same GitHub repository and click **Import single project** on the `frontend` row. This creates two separate Vercel projects with independent public URLs. The frontend makes browser-side requests to the backend using `NEXT_PUBLIC_API_URL`, so the backend must have its own public URL; an internal-only service binding is not suitable for these browser requests.
 
 ### 1. Backend API project
 
