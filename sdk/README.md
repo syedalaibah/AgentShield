@@ -1,11 +1,25 @@
-# AgentShield Python SDK (starter)
+# AgentShield Python SDK
 
-Install dependencies with `pip install httpx`, then add this folder to your Python project or package it for internal use.
+Install the HTTP client:
+
+```bash
+pip install httpx
+```
+
+Create an API key in AgentShield for the target agent, then:
 
 ```python
 from agentshield import AgentShieldClient
-client = AgentShieldClient(base_url="http://localhost:8000", api_key="YOUR_KEY_FROM_AGENTSHIELD")
-client.report_event(agent_id="my-agent", event_type="tool_call", payload={"tool": "search_docs", "authorized": True})
+
+client = AgentShieldClient(
+    base_url="https://YOUR-AGENTSHIELD-API",
+    api_key="ags_YOUR_ONE_TIME_KEY",
+)
+client.report_event(
+    agent_id="your-framework-agent-id",
+    event_type="tool_call",
+    payload={"tool": "search_docs", "authorized": True},
+)
 ```
 
-The current backend demo endpoint accepts events without authentication for local development. Before public deployment, implement API-key issuance, hashed key storage, tenant scoping, rate limits, and event schema validation.
+The API key is shown only once at creation. AgentShield stores only its SHA-256 hash. Revoke compromised keys in the dashboard/API. Never ship a key in browser code or source control.
