@@ -185,7 +185,7 @@ def health():
         database = "connected"
     except Exception:
         database = "unavailable"
-    return {"status": "ok" if database == "connected" else "degraded", "service": "agentshield-api", "version": "1.0.0", "database": database}
+    return {"status": "ok" if database == "connected" else "degraded", "service": "agentshield-api", "version": "1.1.0", "database": database}
 
 
 @app.get("/health/ready")
