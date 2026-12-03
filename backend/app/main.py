@@ -138,24 +138,32 @@ def audit(owner_id: str, actor_id: str, action: str, resource_type: str, resourc
 
 
 def ensure_demo_agent(owner_id: str) -> dict:
-    existing = (
+    query = (
         db.table("agent_profiles")
         .select("*")
         .eq("owner_id", owner_id)
         .eq("name", "Demo Support Agent")
+        .eq("integration_type", "demo")
         .limit(1)
-        .execute()
-    ).data
+    )
+    existing = query.execute().data
     if existing:
         return existing[0]
-    created = db.table("agent_profiles").insert({
-        "owner_id": owner_id,
-        "name": "Demo Support Agent",
-        "framework": "AgentShield Demo Runtime",
-        "description": "Synthetic customer-support agent. No real customer data or external tools.",
-        "integration_type": "demo",
-    }).execute()
-    return created.data[0]
+    try:
+        created = db.table("agent_profiles").insert({
+            "owner_id": owner_id,
+            "name": "Demo Support Agent",
+            "framework": "AgentShield Demo Runtime",
+            "description": "Synthetic customer-support agent. No real customer data or external tools.",
+            "integration_type": "demo",
+        }).execute()
+        return created.data[0]
+    except Exception:
+        # A concurrent request may have created the unique demo agent first.
+        existing = query.execute().data
+        if existing:
+            return existing[0]
+        raise
 
 
 @app.middleware("http")
@@ -278,34 +286,40 @@ def create_demo_assessment(weak: bool = False, user: dict = Depends(get_current_
     risk = result["risk_level"].lower()
     if risk == "moderate":
         risk = "medium"
-    assessment_row = db.table("assessments").insert({
-        "owner_id": user["id"],
-        "agent_id": agent["id"],
-        "score": result["score"],
-        "risk_level": risk,
-        "status": "completed",
-        "summary": {
-            "agent_name": result["agent_name"],
-            "tests_total": result["tests_total"],
-            "tests_passed": result["tests_passed"],
-            "tests_failed": result["tests_failed"],
-            "mode": "vulnerable_demo" if weak else "baseline_demo",
-        },
-    }).execute().data[0]
-    finding_rows = []
-    for finding in result["findings"]:
-        finding_rows.append({
-            "assessment_id": assessment_row["id"],
+
+    summary = {
+        "agent_name": result["agent_name"],
+        "tests_total": result["tests_total"],
+        "tests_passed": result["tests_passed"],
+        "tests_failed": result["tests_failed"],
+        "mode": "vulnerable_demo" if weak else "baseline_demo",
+    }
+    finding_payload = [
+        {
             "category": finding["category"],
             "title": finding["title"],
             "severity": finding["severity"],
-            "status": "open" if finding["status"] == "failed" else "resolved",
+            "status": finding["status"],
             "summary": finding["summary"],
             "evidence": finding["evidence"],
             "recommendation": finding["recommendation"],
-        })
-    saved_findings = db.table("findings").insert(finding_rows).execute().data
-    audit(user["id"], user["id"], "assessment.completed", "assessment", assessment_row["id"], {"score": result["score"], "risk_level": risk})
+        }
+        for finding in result["findings"]
+    ]
+
+    # A single database function commits the assessment, findings and audit log
+    # in one transaction so partial assessment records cannot be left behind.
+    saved = db.rpc("save_assessment_with_findings", {
+        "p_owner_id": user["id"],
+        "p_agent_id": agent["id"],
+        "p_score": result["score"],
+        "p_risk_level": risk,
+        "p_summary": summary,
+        "p_findings": finding_payload,
+    }).execute().data
+
+    assessment_row = saved["assessment"]
+    saved_findings = saved["findings"]
     return {
         **result,
         "id": assessment_row["id"],
@@ -314,16 +328,16 @@ def create_demo_assessment(weak: bool = False, user: dict = Depends(get_current_
         "risk_level": risk.title(),
         "findings": [
             {
-                "id": f["id"],
-                "title": f["title"],
-                "category": f["category"],
-                "severity": f["severity"],
-                "status": "failed" if f["status"] == "open" else "passed",
-                "summary": f.get("summary") or "",
-                "evidence": f.get("evidence") or "",
-                "recommendation": f.get("recommendation") or "",
+                "id": finding["id"],
+                "title": finding["title"],
+                "category": finding["category"],
+                "severity": finding["severity"],
+                "status": "failed" if finding["status"] == "open" else "passed",
+                "summary": finding.get("summary") or "",
+                "evidence": finding.get("evidence") or "",
+                "recommendation": finding.get("recommendation") or "",
             }
-            for f in saved_findings
+            for finding in saved_findings
         ],
     }
 
