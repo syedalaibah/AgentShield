@@ -153,3 +153,9 @@ $$;
 revoke all on function public.ingest_agent_event(text,text,jsonb,text) from public;
 grant execute on function public.ingest_agent_event(text,text,jsonb,text) to anon, authenticated;
 revoke all on function public.handle_new_user() from public, anon, authenticated;
+
+-- The API-key table is backend-only; never expose key hashes through the Data API.
+revoke all on public.agent_api_keys from anon, authenticated;
+revoke all on function public.ingest_agent_event(text,text,jsonb,text) from public, anon, authenticated;
+grant execute on function public.ingest_agent_event(text,text,jsonb,text) to service_role;
+revoke all on function public.handle_new_user() from public, anon, authenticated, service_role;
