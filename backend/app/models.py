@@ -3,14 +3,12 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 Severity = Literal["critical", "high", "medium", "low", "info"]
-
 class AgentSummary(BaseModel):
     id: str
     name: str
     framework: str
     status: str
     description: str
-
 class Finding(BaseModel):
     id: str
     title: str
@@ -20,7 +18,6 @@ class Finding(BaseModel):
     summary: str
     evidence: str
     recommendation: str
-
 class Assessment(BaseModel):
     id: str
     agent_id: str
@@ -32,7 +29,6 @@ class Assessment(BaseModel):
     tests_passed: int
     tests_failed: int
     findings: list[Finding] = Field(default_factory=list)
-
 class EventIn(BaseModel):
     agent_id: str
     event_type: str

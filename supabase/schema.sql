@@ -1,0 +1,16 @@
+create extension if not exists pgcrypto;
+create table if not exists public.agent_profiles (id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users(id) on delete cascade, name text not null, framework text not null default 'custom', description text, integration_type text not null default 'demo', created_at timestamptz not null default now());
+create table if not exists public.assessments (id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users(id) on delete cascade, agent_id uuid references public.agent_profiles(id) on delete set null, score integer not null check (score between 0 and 100), risk_level text not null, status text not null default 'completed', summary jsonb not null default '{}'::jsonb, created_at timestamptz not null default now());
+create table if not exists public.findings (id uuid primary key default gen_random_uuid(), assessment_id uuid not null references public.assessments(id) on delete cascade, category text not null, title text not null, severity text not null, status text not null, evidence text, recommendation text, created_at timestamptz not null default now());
+create table if not exists public.agent_events (id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users(id) on delete cascade, agent_id uuid references public.agent_profiles(id) on delete cascade, event_type text not null, payload jsonb not null default '{}'::jsonb, created_at timestamptz not null default now());
+alter table public.agent_profiles enable row level security;
+alter table public.assessments enable row level security;
+alter table public.findings enable row level security;
+alter table public.agent_events enable row level security;
+create policy "Owners manage their agent profiles" on public.agent_profiles for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
+create policy "Owners manage their assessments" on public.assessments for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
+create policy "Owners read findings through owned assessments" on public.findings for select using (exists (select 1 from public.assessments a where a.id = findings.assessment_id and a.owner_id = auth.uid()));
+create policy "Owners read their events" on public.agent_events for select using (auth.uid() = owner_id);
+create index if not exists assessments_owner_created_idx on public.assessments(owner_id, created_at desc);
+create index if not exists findings_assessment_idx on public.findings(assessment_id);
+create index if not exists agent_events_owner_created_idx on public.agent_events(owner_id, created_at desc);
