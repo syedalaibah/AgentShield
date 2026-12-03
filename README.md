@@ -23,12 +23,12 @@ This repository contains two independently deployable applications. Create **two
 | Variable | Value |
 |---|---|
 | `SUPABASE_URL` | Your Supabase project URL |
-| `SUPABASE_SERVICE_ROLE_KEY` | Your server-only Supabase service-role/secret key |
+| `SUPABASE_SECRET_KEY` | Your server-only Supabase secret key |
 | `FRONTEND_ORIGIN` | Exact frontend Vercel origin, e.g. `https://agentshield.vercel.app` |
 | `ALLOWED_HOSTS` | Backend Vercel hostname, plus `*.vercel.app` if Preview deployments are used |
 | `APP_ENV` | `production` |
 
-The service-role/secret key is **backend-only**. Never prefix it with `NEXT_PUBLIC_`, put it in frontend settings, or commit it to Git.
+The secret key is **backend-only**. Never prefix it with `NEXT_PUBLIC_`, put it in frontend settings, or commit it to Git.
 
 ### 2. Frontend project
 
@@ -43,7 +43,7 @@ The service-role/secret key is **backend-only**. Never prefix it with `NEXT_PUBL
 | `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Your Supabase publishable key |
 
-The publishable key is intended for browser use and must be protected by the database's RLS policies. The service-role/secret key is not safe for browser use. See [Supabase's data security guidance](https://supabase.com/docs/guides/database/secure-data).
+The publishable key is intended for browser use and must be protected by the database's RLS policies. The secret key is not safe for browser use. See [Supabase's data security guidance](https://supabase.com/docs/guides/database/secure-data).
 
 After adding variables, redeploy both projects. Add your final frontend URL to `FRONTEND_ORIGIN` in the backend project and redeploy the backend. If you use Preview deployments, add each trusted Preview origin as a comma-separated exact origin; do not use a wildcard CORS origin.
 
