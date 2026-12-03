@@ -1,23 +1,58 @@
 # AgentShield
 
-AI Agent Security & Governance Platform — an educational MVP for evaluating prompt-injection resistance, synthetic sensitive-data leakage, tool-permission boundaries, and guardrail consistency.
+AI Agent Security & Governance Platform. AgentShield provides authenticated agent registration, controlled synthetic security assessments, persistent findings, scoped telemetry API keys, and a Python SDK.
 
 ## Architecture
 
-- `frontend/`: Next.js dashboard (React, TypeScript, Tailwind, Framer Motion)
-- `backend/`: FastAPI service with Supabase Auth verification, persistent assessments, agent management, API-key lifecycle, audit logging, and telemetry ingestion
-- `sdk/`: authenticated Python telemetry SDK
-- `supabase/`: versioned PostgreSQL schema and RLS policies
+- `frontend/`: Next.js dashboard, Supabase Auth, TypeScript, Tailwind and Framer Motion.
+- `backend/`: FastAPI API, Supabase Auth token verification, persistent assessments, agent management, API-key lifecycle, audit logging, and telemetry ingestion.
+- `sdk/`: authenticated Python telemetry SDK.
+- `supabase/migrations/`: versioned PostgreSQL schema changes applied to the connected Supabase project.
 
-## Supabase setup
+## Deploy to Vercel
 
-The connected Supabase project already has the schema applied. For a separate deployment, configure backend environment variables from your own Supabase project:
+This repository contains two independently deployable applications. Create **two Vercel projects** from the same GitHub repository, as described in the [Vercel monorepo guide](https://vercel.com/docs/monorepos).
 
-- `SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY` (backend only; never expose to frontend)
-- `FRONTEND_ORIGIN`
+### 1. Backend API project
 
-The frontend uses Supabase Auth. Configure its public URL and publishable key as `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. The publishable key is designed for browser use with RLS; the service-role key is not.
+- Import `syedalaibah/AgentShield`.
+- Set **Root Directory** to `backend`.
+- Framework detection should identify the FastAPI application from `index.py`.
+- Add these environment variables in Vercel (Production and Preview as appropriate):
+
+| Variable | Value |
+|---|---|
+| `SUPABASE_URL` | Your Supabase project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | Your server-only Supabase service-role/secret key |
+| `FRONTEND_ORIGIN` | Exact frontend Vercel origin, e.g. `https://agentshield.vercel.app` |
+| `ALLOWED_HOSTS` | Backend Vercel hostname, plus `*.vercel.app` if Preview deployments are used |
+| `APP_ENV` | `production` |
+
+The service-role/secret key is **backend-only**. Never prefix it with `NEXT_PUBLIC_`, put it in frontend settings, or commit it to Git.
+
+### 2. Frontend project
+
+- Import the same repository again as a second Vercel project.
+- Set **Root Directory** to `frontend`.
+- Framework preset: Next.js.
+- Add:
+
+| Variable | Value |
+|---|---|
+| `NEXT_PUBLIC_API_URL` | The deployed backend API URL from step 1 |
+| `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Your Supabase publishable key |
+
+The publishable key is intended for browser use and must be protected by the database's RLS policies. The service-role/secret key is not safe for browser use. See [Supabase's data security guidance](https://supabase.com/docs/guides/database/secure-data).
+
+After adding variables, redeploy both projects. Add your final frontend URL to `FRONTEND_ORIGIN` in the backend project and redeploy the backend.
+
+### 3. Supabase Auth settings
+
+In Supabase Authentication URL Configuration:
+- Set the Site URL to your production frontend URL.
+- Add the production frontend URL and Vercel Preview URL pattern to Redirect URLs.
+- Configure email confirmation and a trusted SMTP provider before inviting real users.
 
 ## Local development
 
@@ -41,14 +76,18 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`; API docs are at `http://localhost:8000/docs`.
+Open `http://localhost:3000`; local API docs are at `http://localhost:8000/docs`.
 
-## Security model and limitations
+## Security controls
 
-- User-facing backend routes verify Supabase Auth access tokens.
-- API keys are generated with high entropy, shown once, and stored only as SHA-256 hashes.
-- Telemetry ingestion validates keys and scopes in a database function; keys can expire or be revoked.
-- RLS isolates user-owned rows. The backend service-role key is strictly server-side.
-- The built-in assessment runtime is a controlled synthetic demo; it does not connect to real customer data or execute external tools.
-- SDK telemetry is an integration primitive, not automatic instrumentation for every agent framework.
-- Production launch still requires deployment configuration, SMTP/email confirmation settings, rate limiting at the API gateway, monitoring, backup policy, and security review. Test only systems for which you have explicit authorization.
+- Supabase Auth access tokens are verified server-side.
+- User-owned data is isolated by RLS.
+- API keys are high-entropy, shown once, stored only as SHA-256 hashes, and can expire or be revoked.
+- Telemetry ingestion uses a server-only database function and is rate-limited to 120 events per API key per minute.
+- Event payloads are limited to 64 KB.
+- Backend responses include browser security headers; production API docs are disabled.
+- Local environment files, Python environments, Node modules, local database files and dumps are ignored by Git.
+
+## Scope and production limitations
+
+The included assessment engine is a controlled synthetic demo. It does not connect to real customer data, execute external tools, or automatically instrument every AI-agent framework. The SDK provides an authenticated telemetry integration point. Before broad public use, add distributed account-level rate limiting/WAF rules, monitoring and alerting, backup/restore drills, abuse handling, and a security review. Test only systems for which you have explicit authorization.
