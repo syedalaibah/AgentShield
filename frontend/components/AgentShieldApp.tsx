@@ -58,7 +58,15 @@ async function submitAuth(event:FormEvent){
   try{
     const result=authMode==="signin"
       ? await supabase.auth.signInWithPassword({email,password})
-      : await supabase.auth.signUp({email,password});
+      : await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            // Redirect verification back to the same deployed frontend that initiated signup.
+            // Add each production/preview origin to Supabase Auth Redirect URLs.
+            emailRedirectTo: `${window.location.origin}/`,
+          },
+        });
     if(result.error)throw result.error;
     if(authMode==="signup"&&!result.data.session)setAuthError("Account created. Check your email to confirm it, then sign in.");
   }catch(error:unknown){setAuthError(errorMessage(error,"Authentication failed."));}
