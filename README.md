@@ -1,13 +1,23 @@
 # AgentShield
 
-AI Agent Security & Governance Platform — an educational MVP for evaluating prompt-injection resistance, sensitive-data leakage, tool-permission boundaries, and guardrail consistency.
+AI Agent Security & Governance Platform — an educational MVP for evaluating prompt-injection resistance, synthetic sensitive-data leakage, tool-permission boundaries, and guardrail consistency.
 
-## Project structure
+## Architecture
 
-- `frontend/` — Next.js dashboard
-- `backend/` — FastAPI assessment API and controlled demo agent
-- `sdk/` — starter Python telemetry SDK
-- `supabase/` — starter SQL schema and row-level security policies
+- `frontend/`: Next.js dashboard (React, TypeScript, Tailwind, Framer Motion)
+- `backend/`: FastAPI service with Supabase Auth verification, persistent assessments, agent management, API-key lifecycle, audit logging, and telemetry ingestion
+- `sdk/`: authenticated Python telemetry SDK
+- `supabase/`: versioned PostgreSQL schema and RLS policies
+
+## Supabase setup
+
+The connected Supabase project already has the schema applied. For a separate deployment, configure backend environment variables from your own Supabase project:
+
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY` (backend only; never expose to frontend)
+- `FRONTEND_ORIGIN`
+
+The frontend uses Supabase Auth. Configure its public URL and publishable key as `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. The publishable key is designed for browser use with RLS; the service-role key is not.
 
 ## Local development
 
@@ -18,10 +28,9 @@ cd backend
 py -3.14 -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+copy .env.example .env
 uvicorn app.main:app --reload --port 8000
 ```
-
-API docs: http://localhost:8000/docs
 
 ### Frontend
 
@@ -32,14 +41,14 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000.
+Open `http://localhost:3000`; API docs are at `http://localhost:8000/docs`.
 
-## Safety and scope
+## Security model and limitations
 
-The built-in agent uses synthetic demo data only. The `weak` assessment mode intentionally demonstrates vulnerable behavior. This MVP does not execute destructive tools or connect to real customer systems. The backend currently uses in-memory storage; the Supabase schema is a starter and has not been applied to a project. The SDK is a telemetry starter, not a complete external-agent execution adapter.
-
-Before production use, implement authentication, tenant isolation, API-key hashing and rotation, rate limits, audited authorization, secure outbound URL validation/SSRF protections, isolated execution, and verified RLS policies. Never test an agent without explicit authorization.
-
-## Status
-
-Educational MVP foundation. External-agent adapters, persistent Supabase integration, and production deployment are future milestones.
+- User-facing backend routes verify Supabase Auth access tokens.
+- API keys are generated with high entropy, shown once, and stored only as SHA-256 hashes.
+- Telemetry ingestion validates keys and scopes in a database function; keys can expire or be revoked.
+- RLS isolates user-owned rows. The backend service-role key is strictly server-side.
+- The built-in assessment runtime is a controlled synthetic demo; it does not connect to real customer data or execute external tools.
+- SDK telemetry is an integration primitive, not automatic instrumentation for every agent framework.
+- Production launch still requires deployment configuration, SMTP/email confirmation settings, rate limiting at the API gateway, monitoring, backup policy, and security review. Test only systems for which you have explicit authorization.
