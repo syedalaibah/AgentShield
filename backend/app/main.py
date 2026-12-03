@@ -19,7 +19,7 @@ from .scanner import SCENARIOS, run_demo_assessment
 
 class Settings(BaseSettings):
     supabase_url: str
-    supabase_service_role_key: str
+    supabase_secret_key: str
     frontend_origin: str = "http://localhost:3000"
     allowed_hosts: str = "localhost,127.0.0.1,testserver,*.vercel.app"
     app_env: str = "development"
@@ -27,7 +27,7 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
-db: Client = create_client(settings.supabase_url, settings.supabase_service_role_key)
+db: Client = create_client(settings.supabase_url, settings.supabase_secret_key)
 bearer = HTTPBearer(auto_error=False)
 logger = logging.getLogger("agentshield")
 
