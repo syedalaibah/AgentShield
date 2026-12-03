@@ -155,3 +155,9 @@ revoke all on function public.ingest_agent_event(text,text,jsonb,text) from publ
 grant execute on function public.ingest_agent_event(text,text,jsonb,text) to anon, authenticated;
 revoke all on function public.handle_new_user() from public, anon, authenticated;
 
+
+-- Harden direct access to hashed API-key material and privileged RPC.
+revoke all on public.agent_api_keys from anon, authenticated;
+revoke all on function public.ingest_agent_event(text,text,jsonb,text) from public, anon, authenticated;
+grant execute on function public.ingest_agent_event(text,text,jsonb,text) to service_role;
+revoke all on function public.handle_new_user() from public, anon, authenticated, service_role;
