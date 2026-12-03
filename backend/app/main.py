@@ -1,12 +1,16 @@
 import hashlib
+import json
+import logging
 import secrets
+import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from supabase import Client, create_client
 
@@ -17,17 +21,27 @@ class Settings(BaseSettings):
     supabase_url: str
     supabase_service_role_key: str
     frontend_origin: str = "http://localhost:3000"
+    allowed_hosts: str = "localhost,127.0.0.1,testserver,*.vercel.app"
+    app_env: str = "development"
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 
 settings = Settings()
 db: Client = create_client(settings.supabase_url, settings.supabase_service_role_key)
 bearer = HTTPBearer(auto_error=False)
+logger = logging.getLogger("agentshield")
 
 app = FastAPI(
     title="AgentShield API",
     description="Authenticated AI-agent security assessment and telemetry API",
-    version="1.0.0",
+    version="1.1.0",
+    docs_url=None if settings.app_env.lower() == "production" else "/docs",
+    redoc_url=None if settings.app_env.lower() == "production" else "/redoc",
+    openapi_url=None if settings.app_env.lower() == "production" else "/openapi.json",
+)
+app.add_middleware(
+    TrustedHostMiddleware,
+    allowed_hosts=[host.strip() for host in settings.allowed_hosts.split(",") if host.strip()],
 )
 app.add_middleware(
     CORSMiddleware,
@@ -44,16 +58,57 @@ class AgentCreate(BaseModel):
     description: str | None = Field(default=None, max_length=1000)
     integration_type: str = Field(default="sdk", pattern="^(sdk|webhook|demo)$")
 
+    @field_validator("name", "framework")
+    @classmethod
+    def trim_required_text(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("This field cannot be blank.")
+        return value
+
 
 class ApiKeyCreate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     expires_at: datetime | None = None
+
+    @field_validator("name")
+    @classmethod
+    def trim_key_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("API key name cannot be blank.")
+        return value
+
+    @field_validator("expires_at")
+    @classmethod
+    def require_future_expiry(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return value
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=timezone.utc)
+        if value <= datetime.now(timezone.utc):
+            raise ValueError("API key expiry must be in the future.")
+        return value
 
 
 class EventIn(BaseModel):
     event_type: str = Field(min_length=1, max_length=100)
     payload: dict[str, Any] = Field(default_factory=dict)
     request_id: str | None = Field(default=None, max_length=120)
+
+    @field_validator("event_type")
+    @classmethod
+    def trim_event_type(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Event type cannot be blank.")
+        return value
+
+    @model_validator(mode="after")
+    def enforce_payload_limit(self):
+        if len(json.dumps(self.payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")) > 65_536:
+            raise ValueError("Event payload must be 64 KB or smaller.")
+        return self
 
 
 def get_current_user(
@@ -103,6 +158,26 @@ def ensure_demo_agent(owner_id: str) -> dict:
     return created.data[0]
 
 
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response: Response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    response.headers["Cache-Control"] = "no-store" if request.url.path.startswith("/api/") else response.headers.get("Cache-Control", "public, max-age=0, must-revalidate")
+    if request.url.scheme == "https":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    request_id = request.headers.get("X-Request-ID", "")[:120] or str(uuid.uuid4())
+    response.headers["X-Request-ID"] = request_id
+    return response
+
+
+@app.get("/")
+def root():
+    return {"service": "AgentShield API", "status": "online", "version": "1.1.0"}
+
+
 @app.get("/health")
 def health():
     try:
@@ -111,6 +186,15 @@ def health():
     except Exception:
         database = "unavailable"
     return {"status": "ok" if database == "connected" else "degraded", "service": "agentshield-api", "version": "1.0.0", "database": database}
+
+
+@app.get("/health/ready")
+def readiness():
+    try:
+        db.table("profiles").select("id").limit(1).execute()
+        return {"status": "ready", "database": "connected"}
+    except Exception:
+        raise HTTPException(status_code=503, detail="Database is unavailable.")
 
 
 @app.get("/api/v1/scenarios")
@@ -271,5 +355,8 @@ def ingest_event(event: EventIn, credentials: HTTPAuthorizationCredentials | Non
             "p_request_id": event.request_id,
         }).execute()
         return response.data
-    except Exception:
+    except Exception as exc:
+        if "rate limit" in str(exc).lower():
+            raise HTTPException(429, "API key telemetry rate limit exceeded. Retry after the next minute.")
+        logger.warning("Rejected telemetry event: invalid API key or scope.")
         raise HTTPException(401, "API key is invalid, expired, revoked, or lacks event-write scope.")
